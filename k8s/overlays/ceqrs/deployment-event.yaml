@@ -1,0 +1,54 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: chat-event
+  namespace: chat
+  labels:
+    app.kubernetes.io/name: chat-event
+    app.kubernetes.io/component: event
+    app.kubernetes.io/part-of: chat-go
+    app.kubernetes.io/profile: ceqrs
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: chat-event
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: chat-event
+        app.kubernetes.io/component: event
+        app.kubernetes.io/part-of: chat-go
+    spec:
+      serviceAccountName: chat-go
+      containers:
+        - name: chat-event
+          image: ghcr.io/ekstrem/chat-go:ceqrs
+          ports:
+            - containerPort: 8080
+              name: http
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: chat-event-config
+            - secretRef:
+                name: chat-secrets
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5

@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: chat-config
+  namespace: chat
+  labels:
+    app.kubernetes.io/part-of: chat-go
+    app.kubernetes.io/profile: single
+data:
+  DEPLOYMENT_ROLE: "All"
+  SERVER_PORT: "8080"
+  COMMAND_STORE_PROVIDER: "Postgres"
+  EVENT_BUS_STRATEGY: "InMemory"
+  READ_STORE_PROVIDER: "Postgres"

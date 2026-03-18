@@ -1,0 +1,37 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: chat-command
+  namespace: chat
+  labels:
+    app.kubernetes.io/name: chat-command
+    app.kubernetes.io/component: command
+    app.kubernetes.io/part-of: chat-go
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: chat-command
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: chat-query
+  namespace: chat
+  labels:
+    app.kubernetes.io/name: chat-query
+    app.kubernetes.io/component: query
+    app.kubernetes.io/part-of: chat-go
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: chat-query
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
