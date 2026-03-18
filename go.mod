@@ -3,7 +3,7 @@ module github.com/Ekstrem/Chat.Go
 go 1.23
 
 require (
-	github.com/Ekstrem/DigiTFactory.Go.Libraries v0.0.0
+	github.com/Ekstrem/DigiTFactory.Go.Libraries v0.1.0
 	github.com/go-chi/chi/v5 v5.2.1
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.7.2
@@ -20,5 +20,3 @@ require (
 	golang.org/x/sync v0.10.0 // indirect
 	golang.org/x/text v0.21.0 // indirect
 )
-
-replace github.com/Ekstrem/DigiTFactory.Go.Libraries => ../DigiTFactory.Go.Libraries
