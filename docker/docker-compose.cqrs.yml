@@ -1,0 +1,55 @@
+version: "3.8"
+
+# Профиль: CQRS
+# 2 процесса: Command + Query.
+# EventBus: Postgres (Outbox).
+
+services:
+  chat-command:
+    image: ghcr.io/ekstrem/chat-go:cqrs
+    build:
+      context: ..
+    ports:
+      - "8080:8080"
+    environment:
+      - DEPLOYMENT_ROLE=Command
+      - SERVER_PORT=8080
+      - COMMAND_STORE_CONNECTION=postgres://postgres:postgres@postgres:5432/chat?sslmode=disable
+      - EVENT_BUS_STRATEGY=Postgres
+      - EVENT_BUS_CONNECTION=postgres://postgres:postgres@postgres:5432/chat?sslmode=disable
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  chat-query:
+    image: ghcr.io/ekstrem/chat-go:cqrs
+    build:
+      context: ..
+    ports:
+      - "8081:8080"
+    environment:
+      - DEPLOYMENT_ROLE=Query
+      - SERVER_PORT=8080
+      - READ_STORE_CONNECTION=postgres://postgres:postgres@postgres:5432/chat?sslmode=disable
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: chat
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:
