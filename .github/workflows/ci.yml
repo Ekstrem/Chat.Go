@@ -29,7 +29,19 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        profile: [single, cqrs, ceqrs]
+        include:
+          - profile: single
+            dockerfile: Dockerfile
+            build_profile: single
+          - profile: cqrs
+            dockerfile: Dockerfile
+            build_profile: cqrs
+          - profile: ceqrs
+            dockerfile: Dockerfile
+            build_profile: ceqrs
+          - profile: messages-budget-cqrs
+            dockerfile: Dockerfile.messages
+            build_profile: budgetCQRS
     permissions:
       contents: read
       packages: write
@@ -51,6 +63,7 @@ jobs:
         uses: docker/build-push-action@v5
         with:
           context: .
+          file: ${{ matrix.dockerfile }}
           push: true
           tags: ghcr.io/${{ steps.lower.outputs.owner }}/chat-go:${{ matrix.profile }}
-          build-args: DEPLOYMENT_PROFILE=${{ matrix.profile }}
+          build-args: DEPLOYMENT_PROFILE=${{ matrix.build_profile }}

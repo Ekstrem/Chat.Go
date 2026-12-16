@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: messages-config
+  namespace: chat
+  labels:
+    app.kubernetes.io/part-of: chat-go
+    app.kubernetes.io/profile: messages-budget-cqrs
+data:
+  DEPLOYMENT_PROFILE: "budgetCQRS"
+  SERVER_PORT: "8090"
+  COMMAND_STORE_SCHEMA: "Commands"
+  READ_STORE_SCHEMA: "ReadModel"

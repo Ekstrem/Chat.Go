@@ -1,0 +1,53 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: messages
+  namespace: chat
+  labels:
+    app.kubernetes.io/name: messages
+    app.kubernetes.io/part-of: chat-go
+    app.kubernetes.io/profile: messages-budget-cqrs
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: messages
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: messages
+        app.kubernetes.io/part-of: chat-go
+        app.kubernetes.io/profile: messages-budget-cqrs
+    spec:
+      serviceAccountName: chat-go
+      containers:
+        - name: messages
+          image: ghcr.io/ekstrem/chat-go:messages-budget-cqrs
+          ports:
+            - containerPort: 8090
+              name: http
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: messages-config
+            - secretRef:
+                name: messages-secrets
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          livenessProbe:
+            httpGet:
+              path: /hc
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /hc
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 5

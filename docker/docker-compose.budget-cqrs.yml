@@ -1,0 +1,42 @@
+version: "3.8"
+
+# Profile: budgetCQRS (single Messages process)
+# One Messages host (all roles), PostgreSQL command store, PostgreSQL read store
+# in the same database using separate Commands and ReadModel schemas, and the
+# in-process durable event bus. The legacy Chat service is not started here.
+
+services:
+  messages:
+    image: ghcr.io/ekstrem/chat-go:messages-budget-cqrs
+    build:
+      context: ..
+      dockerfile: Dockerfile.messages
+    ports:
+      - "127.0.0.1:8090:8090"
+    environment:
+      DEPLOYMENT_PROFILE: budgetCQRS
+      SERVER_PORT: "8090"
+      COMMAND_STORE_CONNECTION: postgres://postgres:postgres@postgres:5432/chat_messages?sslmode=disable
+      READ_STORE_CONNECTION: postgres://postgres:postgres@postgres:5432/chat_messages?sslmode=disable
+      COMMAND_STORE_SCHEMA: Commands
+      READ_STORE_SCHEMA: ReadModel
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: chat_messages
+    volumes:
+      - messages_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d chat_messages"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  messages_pgdata:

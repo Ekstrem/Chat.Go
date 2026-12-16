@@ -1,0 +1,25 @@
+FROM golang:1.23-alpine AS builder
+
+RUN apk add --no-cache git
+
+WORKDIR /app
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+RUN CGO_ENABLED=0 GOOS=linux go build -o /messages-api ./cmd/messages/
+
+FROM alpine:3.19
+
+RUN apk add --no-cache ca-certificates tzdata
+
+COPY --from=builder /messages-api /messages-api
+
+ARG DEPLOYMENT_PROFILE=budgetCQRS
+ENV DEPLOYMENT_PROFILE=${DEPLOYMENT_PROFILE}
+ENV SERVER_PORT=8090
+
+EXPOSE 8090
+
+ENTRYPOINT ["/messages-api"]

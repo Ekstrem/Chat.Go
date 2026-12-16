@@ -1,11 +1,83 @@
 # Chat.Go
 
-Событийно-управляемый микросервис чата технической поддержки на Go.
-Реализует **DDD**, **Event Sourcing** и **CQRS/CEQRS** с библиотекой [DigiTFactory.Go.Libraries](https://github.com/Ekstrem/DigiTFactory.Go.Libraries).
+В репозитории два самостоятельных событийно-управляемых хоста на Go с библиотекой
+[DigiTFactory.Go.Libraries](https://github.com/Ekstrem/DigiTFactory.Go.Libraries):
+
+- `cmd/chat` — legacy support-chat (профили Single/CQRS/CEQRS);
+- `cmd/messages` — новый BC-Messages (профиль `budgetCQRS`, порт 8090), не заменяющий
+  и не изменяющий legacy-хост.
 
 [![CI](https://github.com/Ekstrem/Chat.Go/actions/workflows/ci.yml/badge.svg)](https://github.com/Ekstrem/Chat.Go/actions/workflows/ci.yml)
 
 ---
+
+## Messages.Go — BC-Messages в профиле budgetCQRS
+
+`cmd/messages` — отдельный процесс текущего ограниченного контекста Messages. Он
+использует один процесс на все роли, PostgreSQL Event Store в схеме `Commands`,
+проекции в схеме `ReadModel` и in-process durable-event-bus; внешний брокер не нужен.
+Legacy-хост `cmd/chat` при этом не меняется и остаётся отдельным сервисом.
+
+Маршруты:
+
+| Метод | Маршрут | Назначение |
+|-------|---------|------------|
+| `POST` | `/messages/send` | Отправить сообщение |
+| `POST` | `/messages/{id}/attachments` | Добавить вложение |
+| `POST` | `/messages/{id}/read` | Отметить прочтение |
+| `GET` | `/messages/inbox` | Входящие с курсором |
+| `GET` | `/messages/read-cursor` | Текущий курсор без изменения |
+| `GET` | `/messages/recent` | Последние сообщения |
+| `GET` | `/messages/search` | Поиск |
+| `GET` | `/messages/last-timestamp` | Максимальная метка времени |
+| `GET` | `/hc` | Health check |
+
+В этот срез не входят authorization/AccessControl, SSE и notification-журнал,
+metrics, раскрытие `ALL` и внешний integration/outbox transport.
+
+### Конфигурация budgetCQRS
+
+| Переменная | По умолчанию | Назначение |
+|------------|--------------|------------|
+| `DEPLOYMENT_PROFILE` | `budgetCQRS` | Поддерживается только `budgetCQRS` (без учёта регистра) |
+| `SERVER_PORT` | `8090` | HTTP-порт |
+| `COMMAND_STORE_CONNECTION` | — | Обязательный PostgreSQL DSN Event Store |
+| `READ_STORE_CONNECTION` | = Command Store | PostgreSQL DSN проекций; может быть отдельным |
+| `COMMAND_STORE_SCHEMA` | `Commands` | Схема Event Store |
+| `READ_STORE_SCHEMA` | `ReadModel` | Схема проекций |
+| `REBUILD_BATCH_SIZE` | `0` | Размер batch rebuild; `0` — значение библиотеки по умолчанию |
+
+Локальный запуск:
+
+```powershell
+$env:DEPLOYMENT_PROFILE = "budgetCQRS"
+$env:SERVER_PORT = "8090"
+$env:COMMAND_STORE_CONNECTION = "postgres://postgres:postgres@127.0.0.1:5432/chat_messages?sslmode=disable"
+go run ./cmd/messages
+```
+
+```bash
+curl -s http://127.0.0.1:8090/hc
+```
+
+Docker Compose (только PostgreSQL + новый Messages, legacy Chat не запускается):
+
+```bash
+docker compose -f docker/docker-compose.budget-cqrs.yml up --build
+```
+
+Kubernetes (отдельный PostgreSQL и deployment `messages`):
+
+```bash
+kubectl apply -k k8s/overlays/messages-budget-cqrs
+```
+
+Образ: `ghcr.io/ekstrem/chat-go:messages-budget-cqrs`. Локальный compose слушает
+`127.0.0.1:8090` и не содержит production-аутентификации; это dev-конфигурация.
+
+---
+
+Разделы ниже описывают legacy-хост `cmd/chat` и его профили, если не указано иное.
 
 ## Архитектура
 
@@ -175,6 +247,9 @@ kubectl apply -k k8s/overlays/cqrs
 
 # CEQRS
 kubectl apply -k k8s/overlays/ceqrs
+
+# Messages, профиль budgetCQRS
+kubectl apply -k k8s/overlays/messages-budget-cqrs
 ```
 
 Каждый overlay включает инфраструктуру (PostgreSQL, Kafka/Zookeeper при необходимости), ConfigMap с настройками профиля и Deployment/Service для каждой роли.
@@ -193,6 +268,8 @@ kubectl delete -k k8s/overlays/<профиль>
 Chat.Go/
 ├── cmd/chat/                    # Точка входа
 │   └── main.go
+├── cmd/messages/                # Отдельный BC-Messages host (budgetCQRS)
+│   └── main.go
 ├── internal/
 │   ├── api/                     # HTTP-обработчики, роутер
 │   │   └── dto/                 # Request/Response DTO
@@ -200,6 +277,7 @@ Chat.Go/
 │   │   ├── commands/            #   команды (write)
 │   │   └── queries/             #   запросы (read)
 │   ├── config/                  # Конфигурация из env
+│   ├── messages/                # BC-Messages: domain/commands/queries/httpapi/persistence/runtime
 │   ├── domain/                  # Агрегат, VO, спецификации
 │   │   └── specifications/
 │   ├── domainservices/          # AggregateProvider, BusAdapter, Notifier
@@ -207,12 +285,14 @@ Chat.Go/
 │       └── readmodel/           #   проекции, ребилд, схема
 ├── test/                        # Доменные тесты
 ├── docker/                      # Docker Compose для каждого профиля
+│   └── docker-compose.budget-cqrs.yml
 ├── k8s/                         # Kubernetes-манифесты
 │   ├── base/                    #   namespace, secrets, SA
 │   ├── infrastructure/          #   postgres, kafka
-│   └── overlays/                #   single / cqrs / ceqrs
+│   └── overlays/                #   single / cqrs / ceqrs / messages-budget-cqrs
 ├── Docs/Discovery/              # Bounded Context & Aggregate Canvas
 ├── Dockerfile
+├── Dockerfile.messages
 └── go.mod
 ```
 
@@ -235,9 +315,9 @@ Chat.Go/
 GitHub Actions (`ci.yml`):
 
 1. **Build & Test** — `go build ./...` && `go test ./... -v`
-2. **Docker** — сборка и push в GHCR для каждого профиля (matrix: single, cqrs, ceqrs)
+2. **Docker** — сборка и push в GHCR для каждого профиля (matrix: single, cqrs, ceqrs, messages-budget-cqrs)
 
-Образы: `ghcr.io/ekstrem/chat-go:{single|cqrs|ceqrs}`
+Образы: `ghcr.io/ekstrem/chat-go:{single|cqrs|ceqrs|messages-budget-cqrs}`
 
 ---
 

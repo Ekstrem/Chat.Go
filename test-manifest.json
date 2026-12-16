@@ -1,0 +1,17 @@
+{
+  "requiredPackages": [
+    "github.com/Ekstrem/Chat.Go/internal/messages",
+    "github.com/Ekstrem/Chat.Go/internal/messages/commands",
+    "github.com/Ekstrem/Chat.Go/internal/messages/config",
+    "github.com/Ekstrem/Chat.Go/internal/messages/httpapi",
+    "github.com/Ekstrem/Chat.Go/internal/messages/persistence",
+    "github.com/Ekstrem/Chat.Go/internal/messages/queries",
+    "github.com/Ekstrem/Chat.Go/internal/messages/runtime",
+    "github.com/Ekstrem/Chat.Go/test"
+  ],
+  "requiredTests": {
+    "github.com/Ekstrem/Chat.Go/internal/messages/persistence": [
+      "TestProjectionIdempotencyAndVersions"
+    ]
+  }
+}
